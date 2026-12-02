@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/) (0.x releases may change the API between minor versions).
 
+## [Unreleased]
+
+### Fixed
+
+- The access token is replaced with `[REDACTED]` in Meta's error description, like the PHP package does, in case Meta
+  echoes it back.
+
+### Added
+
+- `fixtures/whatsapp.json`, shared with the PHP package: request URLs, payloads, recipient resolution, error helpers,
+  retries, token redaction and credential checks, run by `tests/fixtures.rs`.
+
 ## [0.1.1] - 2026-12-02
 
 ### Changed

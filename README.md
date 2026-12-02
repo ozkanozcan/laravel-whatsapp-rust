@@ -140,7 +140,9 @@ translation system yet).
 cargo test
 ```
 
-Tests use a local mock server and never contact Meta. In your own application tests use `notification::fake()` and
+Tests use a local mock server and never contact Meta. The PHP package and this crate share
+`fixtures/whatsapp.json` (request URLs, payloads, recipient resolution, error helpers, retries, token redaction), and
+both test suites run every case in it, so the two stay provably equal. In your own application tests use `notification::fake()` and
 assert with `sent.message::<Whatsapp>()`.
 
 ## OzSuite packages

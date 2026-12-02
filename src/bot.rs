@@ -365,6 +365,7 @@ impl WhatsappBot {
                 .and_then(|error| error.get("message"))
                 .and_then(Value::as_str)
                 .unwrap_or(messages::UNKNOWN_API_ERROR);
+            let description = description.replace(&self.config.access_token, "[REDACTED]");
             let mut api_error = ApiError::new(description, code).with_http_status(status.as_u16());
 
             if let Some(sub_code) = error

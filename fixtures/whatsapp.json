@@ -1,0 +1,1777 @@
+{
+  "version": 1,
+  "description": "Shared by laravel-whatsapp (Rust) and ozkanozcan/laravel-whatsapp (PHP). Deterministic, offline behavior of the WhatsApp Cloud API client: request URLs, message payloads, recipient resolution, error-code helpers, retry decisions, token redaction and credential checks. Tokens are dummies. Neither package normalizes phone numbers (they are sent verbatim) and neither supports media by id (only by link), so neither is covered here. Error codes follow Meta's Cloud API error reference.",
+  "default_api_url": "https://graph.facebook.com/v27.0",
+  "urls": [
+    {
+      "id": "default_api_version",
+      "api_url": null,
+      "phone_number_id": "1234567890",
+      "expected_url": "https://graph.facebook.com/v27.0/1234567890/messages"
+    },
+    {
+      "id": "custom_version",
+      "api_url": "https://graph.facebook.com/v21.0",
+      "phone_number_id": "555",
+      "expected_url": "https://graph.facebook.com/v21.0/555/messages"
+    },
+    {
+      "id": "trailing_slash_is_trimmed",
+      "api_url": "https://graph.facebook.com/v27.0/",
+      "phone_number_id": "1234567890",
+      "expected_url": "https://graph.facebook.com/v27.0/1234567890/messages"
+    },
+    {
+      "id": "proxy_with_path",
+      "api_url": "https://proxy.example.com/meta/v27.0",
+      "phone_number_id": "42",
+      "expected_url": "https://proxy.example.com/meta/v27.0/42/messages"
+    }
+  ],
+  "payloads": [
+    {
+      "id": "plain_string_has_no_link_preview",
+      "call": "send_message",
+      "args": {
+        "to": "+905551234567",
+        "text": "Hello"
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "text",
+        "text": {
+          "body": "Hello",
+          "preview_url": false
+        }
+      }
+    },
+    {
+      "id": "message_text_previews_by_default",
+      "call": "send_message",
+      "args": {
+        "to": "+905551234567",
+        "message": [
+          {
+            "op": "create",
+            "text": "See https://example.com"
+          }
+        ]
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "text",
+        "text": {
+          "body": "See https://example.com",
+          "preview_url": true
+        }
+      }
+    },
+    {
+      "id": "message_text_preview_off",
+      "call": "send_message",
+      "args": {
+        "to": "+905551234567",
+        "message": [
+          {
+            "op": "create",
+            "text": "Hi"
+          },
+          {
+            "op": "preview",
+            "value": false
+          }
+        ]
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "text",
+        "text": {
+          "body": "Hi",
+          "preview_url": false
+        }
+      }
+    },
+    {
+      "id": "send_argument_wins_over_message_recipient",
+      "call": "send_message",
+      "args": {
+        "to": "+905551234567",
+        "message": [
+          {
+            "op": "create",
+            "text": "Hi"
+          },
+          {
+            "op": "to",
+            "value": "+905559999999"
+          }
+        ]
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "text",
+        "text": {
+          "body": "Hi",
+          "preview_url": true
+        }
+      }
+    },
+    {
+      "id": "message_template_with_components",
+      "call": "send_message",
+      "args": {
+        "to": "+905551234567",
+        "message": [
+          {
+            "op": "template",
+            "name": "order_shipped",
+            "language": "tr",
+            "components": [
+              {
+                "type": "body",
+                "parameters": [
+                  {
+                    "type": "text",
+                    "text": "#1234"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "template",
+        "template": {
+          "name": "order_shipped",
+          "language": {
+            "code": "tr"
+          },
+          "components": [
+            {
+              "type": "body",
+              "parameters": [
+                {
+                  "type": "text",
+                  "text": "#1234"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "recipient_is_not_normalized",
+      "call": "send_message",
+      "args": {
+        "to": "+90 (555) 123-45-67",
+        "text": "Hi"
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+90 (555) 123-45-67",
+        "type": "text",
+        "text": {
+          "body": "Hi",
+          "preview_url": false
+        }
+      }
+    },
+    {
+      "id": "unicode_text_is_kept",
+      "call": "send_message",
+      "args": {
+        "to": "+905551234567",
+        "text": "Merhaba Özkan, siparişiniz yolda 🚚"
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "text",
+        "text": {
+          "body": "Merhaba Özkan, siparişiniz yolda 🚚",
+          "preview_url": false
+        }
+      }
+    },
+    {
+      "id": "template_defaults",
+      "call": "send_template",
+      "args": {
+        "to": "+905551234567",
+        "name": "hello_world",
+        "language": "en",
+        "components": []
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "template",
+        "template": {
+          "name": "hello_world",
+          "language": {
+            "code": "en"
+          }
+        }
+      }
+    },
+    {
+      "id": "template_with_components_and_locale",
+      "call": "send_template",
+      "args": {
+        "to": "+905551234567",
+        "name": "order_update",
+        "language": "en_US",
+        "components": [
+          {
+            "type": "header",
+            "parameters": [
+              {
+                "type": "image",
+                "image": {
+                  "link": "https://example.com/h.png"
+                }
+              }
+            ]
+          },
+          {
+            "type": "body",
+            "parameters": [
+              {
+                "type": "text",
+                "text": "Ada"
+              },
+              {
+                "type": "text",
+                "text": "#1234"
+              }
+            ]
+          }
+        ]
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "template",
+        "template": {
+          "name": "order_update",
+          "language": {
+            "code": "en_US"
+          },
+          "components": [
+            {
+              "type": "header",
+              "parameters": [
+                {
+                  "type": "image",
+                  "image": {
+                    "link": "https://example.com/h.png"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "body",
+              "parameters": [
+                {
+                  "type": "text",
+                  "text": "Ada"
+                },
+                {
+                  "type": "text",
+                  "text": "#1234"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "image_by_link",
+      "call": "send_image",
+      "args": {
+        "to": "+905551234567",
+        "url": "https://example.com/a.png",
+        "caption": null
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "image",
+        "image": {
+          "link": "https://example.com/a.png"
+        }
+      }
+    },
+    {
+      "id": "image_empty_caption_is_omitted",
+      "call": "send_image",
+      "args": {
+        "to": "+905551234567",
+        "url": "https://example.com/a.png",
+        "caption": ""
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "image",
+        "image": {
+          "link": "https://example.com/a.png"
+        }
+      }
+    },
+    {
+      "id": "image_with_caption",
+      "call": "send_image",
+      "args": {
+        "to": "+905551234567",
+        "url": "https://example.com/a.png",
+        "caption": "Look"
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "image",
+        "image": {
+          "link": "https://example.com/a.png",
+          "caption": "Look"
+        }
+      }
+    },
+    {
+      "id": "document_by_link",
+      "call": "send_document",
+      "args": {
+        "to": "+905551234567",
+        "url": "https://example.com/i.pdf",
+        "caption": null,
+        "filename": null
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "document",
+        "document": {
+          "link": "https://example.com/i.pdf"
+        }
+      }
+    },
+    {
+      "id": "document_with_caption_and_filename",
+      "call": "send_document",
+      "args": {
+        "to": "+905551234567",
+        "url": "https://example.com/i.pdf",
+        "caption": "Invoice",
+        "filename": "invoice-1.pdf"
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "document",
+        "document": {
+          "link": "https://example.com/i.pdf",
+          "caption": "Invoice",
+          "filename": "invoice-1.pdf"
+        }
+      }
+    },
+    {
+      "id": "document_filename_only",
+      "call": "send_document",
+      "args": {
+        "to": "+905551234567",
+        "url": "https://example.com/i.pdf",
+        "caption": "",
+        "filename": "invoice-1.pdf"
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "document",
+        "document": {
+          "link": "https://example.com/i.pdf",
+          "filename": "invoice-1.pdf"
+        }
+      }
+    },
+    {
+      "id": "audio_has_no_caption",
+      "call": "send_audio",
+      "args": {
+        "to": "+905551234567",
+        "url": "https://example.com/a.mp3"
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "audio",
+        "audio": {
+          "link": "https://example.com/a.mp3"
+        }
+      }
+    },
+    {
+      "id": "video_by_link",
+      "call": "send_video",
+      "args": {
+        "to": "+905551234567",
+        "url": "https://example.com/v.mp4",
+        "caption": null
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "video",
+        "video": {
+          "link": "https://example.com/v.mp4"
+        }
+      }
+    },
+    {
+      "id": "video_with_caption",
+      "call": "send_video",
+      "args": {
+        "to": "+905551234567",
+        "url": "https://example.com/v.mp4",
+        "caption": "Demo"
+      },
+      "expected_body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "video",
+        "video": {
+          "link": "https://example.com/v.mp4",
+          "caption": "Demo"
+        }
+      }
+    }
+  ],
+  "authorization": {
+    "access_token": "dummy_token_abc",
+    "expected_header": "Bearer dummy_token_abc"
+  },
+  "messages": [
+    {
+      "id": "empty_message",
+      "ops": [],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "type": "text",
+        "text": {
+          "body": "",
+          "preview_url": true
+        }
+      },
+      "is_template": false,
+      "to": null
+    },
+    {
+      "id": "create_with_empty_text_leaves_it_unset",
+      "ops": [
+        {
+          "op": "create",
+          "text": ""
+        }
+      ],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "type": "text",
+        "text": {
+          "body": "",
+          "preview_url": true
+        }
+      },
+      "is_template": false,
+      "to": null
+    },
+    {
+      "id": "create_with_text",
+      "ops": [
+        {
+          "op": "create",
+          "text": "Hello World!"
+        }
+      ],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "type": "text",
+        "text": {
+          "body": "Hello World!",
+          "preview_url": true
+        }
+      },
+      "is_template": false,
+      "to": null
+    },
+    {
+      "id": "content_is_an_alias_of_text",
+      "ops": [
+        {
+          "op": "create",
+          "text": "a"
+        },
+        {
+          "op": "content",
+          "text": "b"
+        }
+      ],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "type": "text",
+        "text": {
+          "body": "b",
+          "preview_url": true
+        }
+      },
+      "is_template": false,
+      "to": null
+    },
+    {
+      "id": "recipient_override_is_in_the_payload",
+      "ops": [
+        {
+          "op": "create",
+          "text": "Hi"
+        },
+        {
+          "op": "to",
+          "value": "+905551234567"
+        }
+      ],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "text",
+        "text": {
+          "body": "Hi",
+          "preview_url": true
+        }
+      },
+      "is_template": false,
+      "to": "+905551234567"
+    },
+    {
+      "id": "preview_can_be_turned_off",
+      "ops": [
+        {
+          "op": "create",
+          "text": "Hi"
+        },
+        {
+          "op": "preview",
+          "value": false
+        }
+      ],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "type": "text",
+        "text": {
+          "body": "Hi",
+          "preview_url": false
+        }
+      },
+      "is_template": false,
+      "to": null
+    },
+    {
+      "id": "template_without_components",
+      "ops": [
+        {
+          "op": "template",
+          "name": "hello",
+          "language": "en",
+          "components": []
+        }
+      ],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "type": "template",
+        "template": {
+          "name": "hello",
+          "language": {
+            "code": "en"
+          }
+        }
+      },
+      "is_template": true,
+      "to": null
+    },
+    {
+      "id": "template_with_components",
+      "ops": [
+        {
+          "op": "template",
+          "name": "order_shipped",
+          "language": "tr",
+          "components": [
+            {
+              "type": "body",
+              "parameters": [
+                {
+                  "type": "text",
+                  "text": "#1234"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "op": "to",
+          "value": "+905551234567"
+        }
+      ],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "+905551234567",
+        "type": "template",
+        "template": {
+          "name": "order_shipped",
+          "language": {
+            "code": "tr"
+          },
+          "components": [
+            {
+              "type": "body",
+              "parameters": [
+                {
+                  "type": "text",
+                  "text": "#1234"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "is_template": true,
+      "to": "+905551234567"
+    },
+    {
+      "id": "text_after_template_returns_to_text_mode",
+      "ops": [
+        {
+          "op": "template",
+          "name": "hello",
+          "language": "en",
+          "components": []
+        },
+        {
+          "op": "text",
+          "text": "Plain"
+        }
+      ],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "type": "text",
+        "text": {
+          "body": "Plain",
+          "preview_url": true
+        }
+      },
+      "is_template": false,
+      "to": null
+    },
+    {
+      "id": "template_after_text_wins",
+      "ops": [
+        {
+          "op": "create",
+          "text": "Plain"
+        },
+        {
+          "op": "template",
+          "name": "hello",
+          "language": "en",
+          "components": []
+        }
+      ],
+      "expected_payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "type": "template",
+        "template": {
+          "name": "hello",
+          "language": {
+            "code": "en"
+          }
+        }
+      },
+      "is_template": true,
+      "to": null
+    }
+  ],
+  "recipients": [
+    {
+      "id": "message_override_wins",
+      "message_to": "+90111",
+      "route": "+90222",
+      "config_to": "+90333",
+      "expected": {
+        "to": "+90111"
+      }
+    },
+    {
+      "id": "route_beats_config",
+      "message_to": null,
+      "route": "+90222",
+      "config_to": "+90333",
+      "expected": {
+        "to": "+90222"
+      }
+    },
+    {
+      "id": "config_is_the_last_resort",
+      "message_to": null,
+      "route": null,
+      "config_to": "+90333",
+      "expected": {
+        "to": "+90333"
+      }
+    },
+    {
+      "id": "empty_route_falls_back_to_config",
+      "message_to": null,
+      "route": "",
+      "config_to": "+90333",
+      "expected": {
+        "to": "+90333"
+      }
+    },
+    {
+      "id": "blank_route_falls_back_to_config",
+      "message_to": null,
+      "route": "   ",
+      "config_to": "+90333",
+      "expected": {
+        "to": "+90333"
+      }
+    },
+    {
+      "id": "empty_message_override_falls_through",
+      "message_to": "",
+      "route": "+90222",
+      "config_to": "+90333",
+      "expected": {
+        "to": "+90222"
+      }
+    },
+    {
+      "id": "whitespace_is_trimmed",
+      "message_to": null,
+      "route": "  +90222 ",
+      "config_to": null,
+      "expected": {
+        "to": "+90222"
+      }
+    },
+    {
+      "id": "nothing_set",
+      "message_to": null,
+      "route": null,
+      "config_to": null,
+      "expected": {
+        "error": "missing_recipient"
+      }
+    },
+    {
+      "id": "everything_blank",
+      "message_to": "",
+      "route": " ",
+      "config_to": "",
+      "expected": {
+        "error": "missing_recipient"
+      }
+    },
+    {
+      "id": "empty_config_and_no_route",
+      "message_to": null,
+      "route": null,
+      "config_to": "",
+      "expected": {
+        "error": "missing_recipient"
+      }
+    }
+  ],
+  "error_helpers": [
+    {
+      "id": "131009_invalid_number",
+      "code": 131009,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": true,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [131009]: boom"
+    },
+    {
+      "id": "131026_undeliverable",
+      "code": 131026,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": true,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [131026]: boom"
+    },
+    {
+      "id": "131030_not_in_allowed_list",
+      "code": 131030,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": true,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [131030]: boom"
+    },
+    {
+      "id": "131047_outside_window",
+      "code": 131047,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": true
+      },
+      "message": "WhatsApp API Error [131047]: boom"
+    },
+    {
+      "id": "190_invalid_token",
+      "code": 190,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": true,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [190]: boom"
+    },
+    {
+      "id": "190_invalid_token_http_401",
+      "code": 190,
+      "http_status": 401,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": true,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [190]: boom"
+    },
+    {
+      "id": "401_code",
+      "code": 401,
+      "http_status": null,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": true,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [401]: boom"
+    },
+    {
+      "id": "http_401_with_other_code",
+      "code": 0,
+      "http_status": 401,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": true,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [0]: boom"
+    },
+    {
+      "id": "429_code",
+      "code": 429,
+      "http_status": null,
+      "expected": {
+        "is_rate_limit": true,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [429]: boom"
+    },
+    {
+      "id": "130429_throughput",
+      "code": 130429,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": true,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [130429]: boom"
+    },
+    {
+      "id": "80007_account_rate_limit",
+      "code": 80007,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": true,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [80007]: boom"
+    },
+    {
+      "id": "4_app_rate_limit",
+      "code": 4,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": true,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [4]: boom"
+    },
+    {
+      "id": "http_429_with_other_code",
+      "code": 1,
+      "http_status": 429,
+      "expected": {
+        "is_rate_limit": true,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [1]: boom"
+    },
+    {
+      "id": "130472_is_not_an_invalid_number",
+      "code": 130472,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [130472]: boom"
+    },
+    {
+      "id": "unknown_code",
+      "code": 100,
+      "http_status": 400,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [100]: boom"
+    },
+    {
+      "id": "no_http_status",
+      "code": 100,
+      "http_status": null,
+      "expected": {
+        "is_rate_limit": false,
+        "is_invalid_token": false,
+        "is_invalid_phone_number": false,
+        "is_phone_number_not_on_whatsapp": false,
+        "is_recipient_not_allowed": false,
+        "is_outside_message_window": false
+      },
+      "message": "WhatsApp API Error [100]: boom"
+    }
+  ],
+  "responses": [
+    {
+      "id": "success",
+      "retry_times": 0,
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "messaging_product": "whatsapp",
+            "messages": [
+              {
+                "id": "wamid.abc123"
+              }
+            ]
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "ok",
+        "body": {
+          "messaging_product": "whatsapp",
+          "messages": [
+            {
+              "id": "wamid.abc123"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "error_object_inside_a_200_answer",
+      "retry_times": 0,
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "error": {
+              "message": "bad number",
+              "type": "OAuthException",
+              "code": 131009
+            }
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 131009,
+        "http_status": 200,
+        "description": "bad number",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "invalid_number",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "message": "Parameter value is not valid",
+              "type": "OAuthException",
+              "code": 131009
+            }
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 131009,
+        "http_status": 400,
+        "description": "Parameter value is not valid",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "undeliverable",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "message": "Message undeliverable",
+              "type": "OAuthException",
+              "code": 131026
+            }
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 131026,
+        "http_status": 400,
+        "description": "Message undeliverable",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "recipient_not_allowed",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "message": "Recipient phone number not in allowed list",
+              "type": "OAuthException",
+              "code": 131030
+            }
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 131030,
+        "http_status": 400,
+        "description": "Recipient phone number not in allowed list",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "sub_code_is_kept",
+      "retry_times": 0,
+      "responses": [
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "message": "bad",
+              "type": "OAuthException",
+              "code": 100,
+              "error_subcode": 2494073
+            }
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 100,
+        "http_status": 400,
+        "description": "bad",
+        "sub_code": 2494073
+      }
+    },
+    {
+      "id": "invalid_token_is_not_retried",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 401,
+          "body": {
+            "error": {
+              "message": "Error validating access token",
+              "type": "OAuthException",
+              "code": 190
+            }
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 190,
+        "http_status": 401,
+        "description": "Error validating access token",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "server_error_without_body_uses_the_status",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 500,
+          "body": null
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 500,
+        "http_status": 500,
+        "description": "Unknown WhatsApp API error",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "non_json_error_body",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 502,
+          "body": "<html>Bad gateway</html>"
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 502,
+        "http_status": 502,
+        "description": "Unknown WhatsApp API error",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "error_without_message",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "code": 100
+            }
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 100,
+        "http_status": 400,
+        "description": "Unknown WhatsApp API error",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "rate_limit_80007_is_not_retried",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "message": "limit",
+              "type": "OAuthException",
+              "code": 80007
+            }
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 80007,
+        "http_status": 400,
+        "description": "limit",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "rate_limit_4_is_not_retried",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "message": "limit",
+              "type": "OAuthException",
+              "code": 4
+            }
+          }
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 4,
+        "http_status": 400,
+        "description": "limit",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "no_retries_configured",
+      "retry_times": 0,
+      "responses": [
+        {
+          "status": 429,
+          "body": null
+        }
+      ],
+      "expected_requests": 1,
+      "expected": {
+        "result": "api_error",
+        "code": 429,
+        "http_status": 429,
+        "description": "Unknown WhatsApp API error",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "http_429_then_success",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 429,
+          "body": null
+        },
+        {
+          "status": 200,
+          "body": {
+            "messaging_product": "whatsapp",
+            "messages": [
+              {
+                "id": "wamid.abc123"
+              }
+            ]
+          }
+        }
+      ],
+      "expected_requests": 2,
+      "expected": {
+        "result": "ok",
+        "body": {
+          "messaging_product": "whatsapp",
+          "messages": [
+            {
+              "id": "wamid.abc123"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "code_130429_then_http_429_then_success",
+      "retry_times": 3,
+      "responses": [
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "message": "limit",
+              "type": "OAuthException",
+              "code": 130429
+            }
+          }
+        },
+        {
+          "status": 429,
+          "body": null
+        },
+        {
+          "status": 200,
+          "body": {
+            "messaging_product": "whatsapp",
+            "messages": [
+              {
+                "id": "wamid.abc123"
+              }
+            ]
+          }
+        }
+      ],
+      "expected_requests": 3,
+      "expected": {
+        "result": "ok",
+        "body": {
+          "messaging_product": "whatsapp",
+          "messages": [
+            {
+              "id": "wamid.abc123"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "code_429_in_a_400_answer_is_retried",
+      "retry_times": 1,
+      "responses": [
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "message": "limit",
+              "type": "OAuthException",
+              "code": 429
+            }
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "messaging_product": "whatsapp",
+            "messages": [
+              {
+                "id": "wamid.abc123"
+              }
+            ]
+          }
+        }
+      ],
+      "expected_requests": 2,
+      "expected": {
+        "result": "ok",
+        "body": {
+          "messaging_product": "whatsapp",
+          "messages": [
+            {
+              "id": "wamid.abc123"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "retries_stop_after_the_configured_count",
+      "retry_times": 2,
+      "responses": [
+        {
+          "status": 429,
+          "body": null
+        },
+        {
+          "status": 429,
+          "body": null
+        },
+        {
+          "status": 429,
+          "body": null
+        },
+        {
+          "status": 429,
+          "body": null
+        },
+        {
+          "status": 429,
+          "body": null
+        }
+      ],
+      "expected_requests": 3,
+      "expected": {
+        "result": "api_error",
+        "code": 429,
+        "http_status": 429,
+        "description": "Unknown WhatsApp API error",
+        "sub_code": null
+      }
+    },
+    {
+      "id": "last_error_is_the_one_returned",
+      "retry_times": 1,
+      "responses": [
+        {
+          "status": 429,
+          "body": null
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": {
+              "message": "gone",
+              "type": "OAuthException",
+              "code": 131026
+            }
+          }
+        }
+      ],
+      "expected_requests": 2,
+      "expected": {
+        "result": "api_error",
+        "code": 131026,
+        "http_status": 400,
+        "description": "gone",
+        "sub_code": null
+      }
+    }
+  ],
+  "redaction": [
+    {
+      "id": "token_in_the_message",
+      "access_token": "SECRET123",
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "Invalid token SECRET123 here",
+          "type": "OAuthException",
+          "code": 190
+        }
+      },
+      "expected_description": "Invalid token [REDACTED] here"
+    },
+    {
+      "id": "token_twice",
+      "access_token": "SECRET123",
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "SECRET123 and SECRET123",
+          "type": "OAuthException",
+          "code": 100
+        }
+      },
+      "expected_description": "[REDACTED] and [REDACTED]"
+    },
+    {
+      "id": "token_absent",
+      "access_token": "SECRET123",
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "Nothing to hide",
+          "type": "OAuthException",
+          "code": 100
+        }
+      },
+      "expected_description": "Nothing to hide"
+    },
+    {
+      "id": "token_inside_a_bearer_echo",
+      "access_token": "EAAB123xyz",
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "Authorization: Bearer EAAB123xyz rejected",
+          "type": "OAuthException",
+          "code": 190
+        }
+      },
+      "expected_description": "Authorization: Bearer [REDACTED] rejected"
+    }
+  ],
+  "credentials": [
+    {
+      "id": "missing_token_send_message",
+      "access_token": "",
+      "phone_number_id": "1234567890",
+      "call": "send_message",
+      "expected_error": "missing_token",
+      "message_contains": "WHATSAPP_ACCESS_TOKEN",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_token_send_template",
+      "access_token": "",
+      "phone_number_id": "1234567890",
+      "call": "send_template",
+      "expected_error": "missing_token",
+      "message_contains": "WHATSAPP_ACCESS_TOKEN",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_token_send_image",
+      "access_token": "",
+      "phone_number_id": "1234567890",
+      "call": "send_image",
+      "expected_error": "missing_token",
+      "message_contains": "WHATSAPP_ACCESS_TOKEN",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_token_send_document",
+      "access_token": "",
+      "phone_number_id": "1234567890",
+      "call": "send_document",
+      "expected_error": "missing_token",
+      "message_contains": "WHATSAPP_ACCESS_TOKEN",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_token_send_audio",
+      "access_token": "",
+      "phone_number_id": "1234567890",
+      "call": "send_audio",
+      "expected_error": "missing_token",
+      "message_contains": "WHATSAPP_ACCESS_TOKEN",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_token_send_video",
+      "access_token": "",
+      "phone_number_id": "1234567890",
+      "call": "send_video",
+      "expected_error": "missing_token",
+      "message_contains": "WHATSAPP_ACCESS_TOKEN",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_phone_number_id_send_message",
+      "access_token": "dummy_token_abc",
+      "phone_number_id": "",
+      "call": "send_message",
+      "expected_error": "missing_phone_number_id",
+      "message_contains": "WHATSAPP_PHONE_NUMBER_ID",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_phone_number_id_send_template",
+      "access_token": "dummy_token_abc",
+      "phone_number_id": "",
+      "call": "send_template",
+      "expected_error": "missing_phone_number_id",
+      "message_contains": "WHATSAPP_PHONE_NUMBER_ID",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_phone_number_id_send_image",
+      "access_token": "dummy_token_abc",
+      "phone_number_id": "",
+      "call": "send_image",
+      "expected_error": "missing_phone_number_id",
+      "message_contains": "WHATSAPP_PHONE_NUMBER_ID",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_phone_number_id_send_document",
+      "access_token": "dummy_token_abc",
+      "phone_number_id": "",
+      "call": "send_document",
+      "expected_error": "missing_phone_number_id",
+      "message_contains": "WHATSAPP_PHONE_NUMBER_ID",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_phone_number_id_send_audio",
+      "access_token": "dummy_token_abc",
+      "phone_number_id": "",
+      "call": "send_audio",
+      "expected_error": "missing_phone_number_id",
+      "message_contains": "WHATSAPP_PHONE_NUMBER_ID",
+      "expected_requests": 0
+    },
+    {
+      "id": "missing_phone_number_id_send_video",
+      "access_token": "dummy_token_abc",
+      "phone_number_id": "",
+      "call": "send_video",
+      "expected_error": "missing_phone_number_id",
+      "message_contains": "WHATSAPP_PHONE_NUMBER_ID",
+      "expected_requests": 0
+    },
+    {
+      "id": "token_is_checked_before_phone_number_id",
+      "access_token": "",
+      "phone_number_id": "",
+      "call": "send_message",
+      "expected_error": "missing_token",
+      "message_contains": "WHATSAPP_ACCESS_TOKEN",
+      "expected_requests": 0
+    },
+    {
+      "id": "raw_request_needs_a_token",
+      "access_token": "",
+      "phone_number_id": "1234567890",
+      "call": "request",
+      "expected_error": "missing_token",
+      "message_contains": "WHATSAPP_ACCESS_TOKEN",
+      "expected_requests": 0
+    }
+  ],
+  "raw_requests": [
+    {
+      "id": "get_sends_the_payload_as_query",
+      "method": "GET",
+      "path": "/v27.0/1234567890",
+      "payload": {
+        "fields": "id,name",
+        "limit": 5
+      },
+      "expected": {
+        "method": "GET",
+        "query": {
+          "fields": "id,name",
+          "limit": "5"
+        },
+        "authorization": "Bearer dummy_token_abc"
+      }
+    },
+    {
+      "id": "get_without_payload_has_no_query",
+      "method": "GET",
+      "path": "/v27.0/1234567890",
+      "payload": {},
+      "expected": {
+        "method": "GET",
+        "query": {},
+        "authorization": "Bearer dummy_token_abc"
+      }
+    },
+    {
+      "id": "post_sends_a_json_body",
+      "method": "POST",
+      "path": "/v27.0/1234567890/messages",
+      "payload": {
+        "hello": "world",
+        "n": 1
+      },
+      "expected": {
+        "method": "POST",
+        "body": {
+          "hello": "world",
+          "n": 1
+        },
+        "authorization": "Bearer dummy_token_abc"
+      }
+    },
+    {
+      "id": "method_is_case_insensitive",
+      "method": "get",
+      "path": "/v27.0/1234567890",
+      "payload": {
+        "fields": "id"
+      },
+      "expected": {
+        "method": "GET",
+        "query": {
+          "fields": "id"
+        },
+        "authorization": "Bearer dummy_token_abc"
+      }
+    }
+  ]
+}
