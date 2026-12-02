@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
+[Semantic Versioning](https://semver.org/) (0.x releases may change the API between minor versions).
+
+## [0.1.0] - 2026-12-02
+
+First release, a Rust port of the PHP package `ozkanozcan/laravel-whatsapp`.
+
+### Added
+
+- `WhatsappMessage` builder: text, link preview flag, recipient override and approved template messages with
+  components.
+- `WhatsappBot` async client: `send_message`, `send_template`, `send_image`, `send_document`, `send_audio`,
+  `send_video` and a raw `request`, with timeouts, proxy support, configurable API base URL and retry on rate limits.
+- Typed errors: `ApiError` (`WhatsappApiException`) and `ChannelError` (`WhatsappChannelException`).
+- `laravel` feature (default): `WhatsappConfig` section with the same `WHATSAPP_*` variables as the PHP package,
+  `WhatsappServiceProvider` (bot singleton in the container), the `whatsapp` notification channel and the
+  `whatsapp:test` command.
+
+### Changed compared with the PHP package
+
+- Error helpers follow Meta's documented codes: `is_invalid_token` also matches code 190, `is_rate_limit` also matches
+  130429, 80007, 4 and HTTP 429, `is_invalid_phone_number` matches 131009 and `is_phone_number_not_on_whatsapp` matches
+  131026. The PHP package used 130472 (a marketing experiment code) and 131030 (recipient not on the test allow list)
+  for these; the latter is now `is_recipient_not_allowed`.
+- Retries trigger on HTTP 429 or code 130429, not only on `error.code == 429`.
+- The default API URL is `https://graph.facebook.com/v27.0` (the PHP default, v20.0, is outdated).
+- `send_template` includes `recipient_type`, like every other message.
+- The token check applies to the raw `request` as well.
+- The channel refuses empty text messages and texts over 4,096 characters before sending.
+- Transport errors are returned as `Error::Http` with the request URL removed.
+- The `en` and `tr` strings are constants in `laravel_whatsapp::messages`; Laravel Rust 0.1 has no translation system.
+- No facade: resolve `WhatsappBot` from the container instead.
