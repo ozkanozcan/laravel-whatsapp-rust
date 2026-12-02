@@ -1,0 +1,42 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15550783881",
+              "phone_number_id": "106540352242922"
+            },
+            "contacts": [
+              {
+                "profile": {
+                  "name": "Sheena Nelson"
+                },
+                "wa_id": "16315551181"
+              }
+            ],
+            "messages": [
+              {
+                "from": "16315551181",
+                "id": "wamid.loc1",
+                "timestamp": "1504902988",
+                "type": "location",
+                "location": {
+                  "latitude": 41.0082,
+                  "longitude": 28.9784,
+                  "name": "Istanbul",
+                  "address": "Fatih"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

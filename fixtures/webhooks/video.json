@@ -1,0 +1,42 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15550783881",
+              "phone_number_id": "106540352242922"
+            },
+            "contacts": [
+              {
+                "profile": {
+                  "name": "Sheena Nelson"
+                },
+                "wa_id": "16315551181"
+              }
+            ],
+            "messages": [
+              {
+                "from": "16315551181",
+                "id": "wamid.vid1",
+                "timestamp": "1504902988",
+                "type": "video",
+                "video": {
+                  "caption": "Clip",
+                  "mime_type": "video/mp4",
+                  "sha256": "m3Nb4vCx5zLk6jHg7fDs8aPo9iUy0tReWq1wEr2tYu3=",
+                  "id": "vid-media-1"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

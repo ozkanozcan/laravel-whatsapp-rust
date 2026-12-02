@@ -26,6 +26,9 @@ pub const OUTSIDE_WINDOW: &str =
 /// `max_retries_reached`.
 pub const MAX_RETRIES_REACHED: &str = "Max retry attempts reached when sending to WhatsApp API.";
 
+/// `mark_as_read` was called without a message id.
+pub const MISSING_MESSAGE_ID: &str = "A WhatsApp message id is required to mark a message as read.";
+
 /// Description used when Meta sends none.
 pub const UNKNOWN_API_ERROR: &str = "Unknown WhatsApp API error";
 
@@ -54,4 +57,6 @@ pub mod tr {
     /// `max_retries_reached`.
     pub const MAX_RETRIES_REACHED: &str =
         "WhatsApp API'ye gönderim sırasında maksimum yeniden deneme sayısına ulaşıldı.";
+    /// `mark_as_read` was called without a message id.
+    pub const MISSING_MESSAGE_ID: &str = "Bir mesajı okundu olarak işaretlemek için WhatsApp mesaj id'si gerekli.";
 }

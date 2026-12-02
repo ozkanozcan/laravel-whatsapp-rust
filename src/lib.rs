@@ -8,12 +8,17 @@
 //!   section, the [`WhatsappServiceProvider`], the `whatsapp` notification channel and the
 //!   `whatsapp:test` command.
 //!
-//! The access token is never logged and is stripped from transport errors.
+//! The [`webhook`] module (framework independent) answers Meta's verification handshake, checks the
+//! `X-Hub-Signature-256` signature and decodes notifications into typed structs; the `laravel`
+//! feature adds ready route handlers and events for it.
+//!
+//! The access token, verify token and app secret are never logged and is stripped from transport errors.
 
 mod bot;
 mod error;
 mod message;
 pub mod messages;
+pub mod webhook;
 
 #[cfg(feature = "laravel")]
 pub mod integration;
@@ -21,6 +26,13 @@ pub mod integration;
 pub use bot::{BotConfig, DEFAULT_API_URL, WhatsappBot};
 pub use error::{ApiError, ChannelError, Error, Result};
 pub use message::WhatsappMessage;
+pub use webhook::{
+    InboundMessage, StatusUpdate, Webhook, WebhookConfig, WebhookError, parse_webhook, verify_challenge,
+    verify_signature,
+};
 
 #[cfg(feature = "laravel")]
-pub use integration::{Whatsapp, WhatsappConfig, WhatsappServiceProvider};
+pub use integration::{
+    VerifyWhatsappWebhook, Whatsapp, WhatsappConfig, WhatsappMessageReceived, WhatsappServiceProvider,
+    WhatsappStatusUpdated, WhatsappWebhookConfig, WhatsappWebhookReceived, handle_webhook, verify_webhook_challenge,
+};

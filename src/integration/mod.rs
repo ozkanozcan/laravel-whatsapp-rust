@@ -7,7 +7,12 @@ mod channel;
 mod command;
 mod config;
 mod provider;
+mod webhook;
 
 pub use channel::Whatsapp;
 pub use config::WhatsappConfig;
 pub use provider::WhatsappServiceProvider;
+pub use webhook::{
+    VerifyWhatsappWebhook, WhatsappMessageReceived, WhatsappStatusUpdated, WhatsappWebhookConfig,
+    WhatsappWebhookReceived, handle_webhook, verify_webhook_challenge, verify_webhook_request,
+};

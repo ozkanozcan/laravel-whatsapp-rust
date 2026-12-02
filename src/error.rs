@@ -19,7 +19,8 @@ pub enum Error {
     /// The request URL is stripped from the error so it can never leak details of the request.
     #[error("WhatsApp request failed: {0}")]
     Http(#[source] reqwest::Error),
-    /// The HTTP client could not be built, for example because of an invalid proxy URL.
+    /// The HTTP client could not be built, for example because of an invalid proxy URL, or a
+    /// required argument is missing (a blank message id for `mark_as_read`).
     #[error("Invalid WhatsApp client configuration: {0}")]
     Config(String),
 }

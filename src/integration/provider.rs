@@ -4,8 +4,10 @@ use ::laravel::foundation::ServiceProvider;
 
 use crate::bot::WhatsappBot;
 use crate::integration::config::WhatsappConfig;
+use crate::integration::webhook::WhatsappWebhookConfig;
 
-/// Registers the `whatsapp` config section, the [`WhatsappBot`] singleton and `whatsapp:test`.
+/// Registers the `whatsapp` and `whatsapp_webhook` config sections, the [`WhatsappBot`] and
+/// [`WebhookConfig`](crate::WebhookConfig) singletons and `whatsapp:test`.
 ///
 /// ```ignore
 /// Application::configure().with_providers(|providers| {
@@ -28,6 +30,8 @@ impl ServiceProvider for WhatsappServiceProvider {
 
             Ok(WhatsappBot::new(settings.bot_config())?)
         });
+
+        app.singleton(async |app| Ok(app.config().section::<WhatsappWebhookConfig>().webhook_config()));
 
         app.discover(env!("CARGO_CRATE_NAME"));
     }

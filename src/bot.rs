@@ -315,6 +315,35 @@ impl WhatsappBot {
         self.send_media(to, "video", video_url, caption, None).await
     }
 
+    /// Mark an inbound message as read, which shows the blue ticks to the customer.
+    ///
+    /// `message_id` is [`WebhookMessage::id`](crate::webhook::WebhookMessage::id), for example
+    /// `wamid.HBgM...`. Returns Meta's answer, `{"success": true}`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Config`] for a blank message id, otherwise see [`send_message`](Self::send_message).
+    pub async fn mark_as_read(&self, message_id: &str) -> Result<Value> {
+        self.ensure_credentials()?;
+
+        let message_id = message_id.trim();
+
+        if message_id.is_empty() {
+            return Err(Error::Config(messages::MISSING_MESSAGE_ID.to_owned()));
+        }
+
+        if self.config.logging {
+            tracing::debug!(message_id, "[LaravelWhatsapp] Marking message as read");
+        }
+
+        self.post_message(json!({
+            "messaging_product": "whatsapp",
+            "status": "read",
+            "message_id": message_id,
+        }))
+        .await
+    }
+
     /// Make a raw request to any Graph API URL (`request`).
     ///
     /// `method` is `GET` (the payload becomes the query string) or anything else for a JSON

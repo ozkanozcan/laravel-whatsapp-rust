@@ -573,3 +573,74 @@ fn localized_messages_are_available() {
     assert!(messages::tr::MISSING_TOKEN.contains("WHATSAPP_ACCESS_TOKEN"));
     assert!(messages::tr::API_ERROR.contains(":code"));
 }
+
+#[tokio::test]
+async fn mark_as_read_posts_the_read_status_with_the_bearer_token() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path(format!("/v27.0/{PHONE_ID}/messages")))
+        .and(header("authorization", format!("Bearer {TOKEN}").as_str()))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "success": true })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let answer = bot(&server)
+        .mark_as_read("  wamid.HBgLMTYzMTU1NTExODE  ")
+        .await
+        .unwrap();
+
+    assert_eq!(answer, json!({ "success": true }));
+    assert_eq!(
+        received_body(&server).await,
+        json!({
+            "messaging_product": "whatsapp",
+            "status": "read",
+            "message_id": "wamid.HBgLMTYzMTU1NTExODE",
+        })
+    );
+}
+
+#[tokio::test]
+async fn mark_as_read_with_a_blank_id_is_a_config_error_without_calling_meta() {
+    let server = MockServer::start().await;
+
+    for id in ["", "   ", "\n"] {
+        let error = bot(&server).mark_as_read(id).await.unwrap_err();
+
+        assert!(matches!(error, Error::Config(_)), "{id:?}: {error:?}");
+        assert!(error.to_string().contains("message id"));
+    }
+
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn mark_as_read_without_a_token_is_a_channel_error_without_calling_meta() {
+    let server = MockServer::start().await;
+    let mut settings = config(&server);
+    settings.access_token = String::new();
+
+    let error = WhatsappBot::new(settings)
+        .unwrap()
+        .mark_as_read("wamid.abc")
+        .await
+        .unwrap_err();
+
+    assert!(matches!(error, Error::Channel(ChannelError::MissingToken)));
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn mark_as_read_surfaces_a_meta_error() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path(format!("/v27.0/{PHONE_ID}/messages")))
+        .respond_with(meta_error(400, 100, "Invalid parameter"))
+        .mount(&server)
+        .await;
+
+    let error = bot(&server).mark_as_read("wamid.abc").await.unwrap_err();
+
+    assert!(matches!(error, Error::Api(ref api) if api.code() == 100), "{error:?}");
+}

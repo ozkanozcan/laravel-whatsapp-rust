@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/) (0.x releases may change the API between minor versions).
 
+## [Unreleased]
+
+### Added
+
+- Webhooks, framework independent in the new `webhook` module: `verify_challenge` (the `GET` handshake, constant-time
+  token check, an empty configured token always refuses), `verify_signature` (`X-Hub-Signature-256` HMAC-SHA256 over
+  the raw body, constant time, a missing app secret always refuses), `parse_webhook` and `WebhookConfig::receive` (body
+  size limit, signature, decoding). `WebhookError::status()` gives the HTTP status to answer.
+- Typed notifications: `Webhook`, entries, changes, metadata, contacts, messages (text, image, document, audio, video,
+  sticker, location, button, interactive button and list replies, reaction, context, errors) and statuses (sent,
+  delivered, read, failed with errors, conversation, pricing). `Webhook::messages()` and `Webhook::statuses()` flatten
+  them into `InboundMessage` and `StatusUpdate`; `StatusUpdate::error()` returns an `ApiError`.
+- `WhatsappBot::mark_as_read(message_id)`.
+- Laravel Rust: the `whatsapp_webhook` config section (`WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`,
+  `WHATSAPP_WEBHOOK_MAX_BYTES`), a `WebhookConfig` container singleton, the `verify_webhook_challenge` and
+  `handle_webhook` route handlers, the `VerifyWhatsappWebhook` middleware and the `WhatsappWebhookReceived`,
+  `WhatsappMessageReceived` and `WhatsappStatusUpdated` events. Routes are not registered automatically.
+
 ## [0.1.2] - 2026-12-02
 
 ### Fixed
